@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Union Jiu Jitsu Kiosk"
+description = "A large-type member information display with weekly and monthly class calendars, important dates, current local time, rotating community photos, and a protected coach workspace for publishing updates."
+version = "1.0.0"
+id = "artifacts/union-kiosk"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 23796
+
+[services.development]
+run = "pnpm --filter @workspace/union-kiosk run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/union-kiosk", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/union-kiosk/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "23796"
+BASE_PATH = "/"
