@@ -60,17 +60,17 @@ function KeyEvents({ events }: { events: GymEvent[] }) {
   </section>;
 }
 
-function WeeklyCalendar({ classes }: { classes: GymClass[] }) {
+function WeeklyCalendar({ classes, compact = false }: { classes: GymClass[]; compact?: boolean }) {
   const mondayFirst = [1, 2, 3, 4, 5, 6, 0];
-  return <>
+  return <section className={`kiosk-board ${compact ? 'tv-week-board' : 'weekly-calendar-board'}`} aria-label="Weekly class calendar">
     <div className="board-title"><h2>Weekly class calendar</h2><span className="badge">Monday — Sunday</span></div>
-    <div className="week-grid">{mondayFirst.map((day) => {
+    <div className={`week-grid${compact ? ' tv-week-grid' : ''}`}>{mondayFirst.map((day) => {
       const sessions = classes.filter((item) => item.isActive && item.dayOfWeek === day).sort((a, b) => a.sortOrder - b.sortOrder);
       return <section className="week-day" key={day}><h3>{days[day]}</h3>{sessions.length ? sessions.map((item) => <div className="week-class" key={item.id}>
         <time>{item.startTime} — {item.endTime}</time><strong>{item.name}</strong><span>{item.level} · {item.program.replace('-', ' ')}</span>
       </div>) : <p style={{ color: '#78869a', fontSize: 13 }}>No classes listed</p>}</section>;
     })}</div>
-  </>;
+  </section>;
 }
 
 function MonthCalendar({ events, now }: { events: GymEvent[]; now: Date }) {
@@ -100,6 +100,41 @@ function MonthCalendar({ events, now }: { events: GymEvent[]; now: Date }) {
   </>;
 }
 
+function MonthGlance({ events, now }: { events: GymEvent[]; now: Date }) {
+  const { year, month, day } = getPacificParts(now);
+  const first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+  const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const calendarWeeks = Math.ceil((first + count) / 7);
+  const cells = Array.from({ length: calendarWeeks * 7 }, (_, index) => index - first + 1);
+  const eventsByDay = useMemo(() => events
+    .filter((event) => event.isPublished)
+    .reduce<Record<string, GymEvent[]>>((acc, event) => {
+      const key = event.eventDate.slice(0, 10);
+      acc[key] = [...(acc[key] || []), event];
+      return acc;
+    }, {}), [events]);
+
+  return <section className="kiosk-board tv-month-board" aria-label="Monthly calendar">
+    <div className="board-title">
+      <h2>{new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, month: 'long' }).format(now)}</h2>
+      <span className="badge">Month view</span>
+    </div>
+    <div className="tv-month-grid" style={{ gridTemplateRows: `repeat(${calendarWeeks + 1}, minmax(0, 1fr))` }}>
+      {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((label, index) => <b className="tv-month-weekday" key={`${label}${index}`}>{label}</b>)}
+      {cells.map((number, index) => {
+        const inMonth = number > 0 && number <= count;
+        const key = `${year}-${String(month).padStart(2, '0')}-${String(number).padStart(2, '0')}`;
+        const marked = inMonth && Boolean(eventsByDay[key]?.length);
+        return <span
+          key={index}
+          className={`tv-month-day${!inMonth ? ' dim' : ''}${number === day && inMonth ? ' today' : ''}${marked ? ' has-event' : ''}`}
+          title={inMonth ? eventsByDay[key]?.map((event) => event.title).join(', ') : undefined}
+        >{inMonth ? number : ''}</span>;
+      })}
+    </div>
+  </section>;
+}
+
 export default function KioskPage() {
   const { isLoaded: authLoaded, isSignedIn } = useUser();
   const { data: feed, isLoading, isError, refetch } = useGetPublicKioskFeed({ query: { refetchInterval: 30_000 } });
@@ -125,7 +160,7 @@ export default function KioskPage() {
   }, []);
   useEffect(() => {
     if (!autoRotate || paused) return;
-    const timer = window.setInterval(() => setSlide((current) => (current + 1) % 4), interval);
+    const timer = window.setInterval(() => setSlide((current) => (current + 1) % 5), interval);
     return () => window.clearInterval(timer);
   }, [autoRotate, paused, interval]);
   useEffect(() => {
@@ -140,9 +175,9 @@ export default function KioskPage() {
     return () => window.clearInterval(timer);
   }, [slide, autoRotate, paused, interval]);
 
-  const move = (direction: number) => setSlide((current) => (current + direction + 4) % 4);
+  const move = (direction: number) => setSlide((current) => (current + direction + 5) % 5);
   const selectSlide = (index: number) => { setSlide(index); setPaused(true); };
-  const views = ['Marquee', 'Weekly classes', 'Month calendar', 'Community'];
+  const views = ['All on one screen', 'Marquee', 'Weekly classes', 'Month calendar', 'Community'];
 
   return <main className="kiosk-shell">
     <div className="kiosk-frame">
@@ -156,7 +191,28 @@ export default function KioskPage() {
         <div className="kiosk-content">
           {isLoading ? <div className="loading-state" style={{ flex: 1 }}>Loading the community board…</div> :
             isError ? <div className="error-state" style={{ flex: 1 }}><strong>The board could not refresh.</strong><p>Showing what we can. Try again in a moment.</p><button className="btn primary" onClick={() => void refetch()}>Retry connection</button></div> :
-              slide === 0 ? <>
+              slide === 0 ? <div className="tv-overview">
+                <section className="marquee-feature tv-feature" aria-label="Featured upcoming event and community photo">
+                  <div className="marquee-copy">
+                    <span className="eyebrow">{nextEvent ? 'Coming up next · Save the date' : 'A place on the mat for everyone'}</span>
+                    <div className="marquee-date"><div className="date-tile"><small>{featureDate.month}</small><b>{featureDate.day}</b></div><span>{nextEvent ? `${featureDate.weekday} · ${nextEvent.timeLabel}` : 'North Bend, Oregon · Union Avenue'}</span></div>
+                    <h1>{nextEvent?.title || settings?.announcementTitle || 'Good rounds. Good people.'}</h1>
+                    <p className="subtitle">{nextEvent?.subtitle || nextEvent?.description || settings?.announcementBody || 'Come as you are. Find your people on the mat.'}</p>
+                  </div>
+                  <div className="photo-stage">
+                    <img src={currentPhoto.imageUrl || fallbackPhoto} alt={currentPhoto.caption || currentPhoto.title || 'Union Jiu Jitsu community training together'} />
+                    <span className="photo-count">PHOTO {String(photoIndex + 1).padStart(2, '0')} / {String(carouselPhotos.length).padStart(2, '0')}</span>
+                    <div className="photo-caption">{currentPhoto.caption || currentPhoto.title || 'Good rounds. Good people.'}</div>
+                  </div>
+                </section>
+                <div className="tv-overview-lower">
+                  <WeeklyCalendar classes={classes} compact />
+                  <div className="tv-overview-side">
+                    <MonthGlance events={events} now={now} />
+                    <KeyEvents events={events} />
+                  </div>
+                </div>
+              </div> : slide === 1 ? <>
                 <section className="marquee-feature">
                   <div className="marquee-copy">
                     <span className="eyebrow">{nextEvent ? 'Coming up next · Save the date' : 'A place on the mat for everyone'}</span>
@@ -171,7 +227,7 @@ export default function KioskPage() {
                   </div>
                 </section>
                 <div className="kiosk-lower"><ClassListing items={classes} /><KeyEvents events={events} /></div>
-              </> : slide === 1 ? <WeeklyCalendar classes={classes} /> : slide === 2 ? <MonthCalendar events={events} now={now} /> : <section className="carousel-full">
+              </> : slide === 2 ? <WeeklyCalendar classes={classes} /> : slide === 3 ? <MonthCalendar events={events} now={now} /> : <section className="carousel-full">
                 <img src={currentPhoto.imageUrl || fallbackPhoto} alt={currentPhoto.caption || currentPhoto.title || 'Union Jiu Jitsu members on the mat'} />
                 <div className="carousel-message"><span className="eyebrow">Union Jiu Jitsu · North Bend</span><h1>{currentPhoto.title || 'Good rounds. Good people.'}</h1><p>{settings?.announcementBody || currentPhoto.caption || 'Train together. Belong together.'}</p></div>
               </section>}
@@ -182,7 +238,7 @@ export default function KioskPage() {
         <button aria-label="Previous view" data-testid="button-previous-view" onClick={() => move(-1)}><ArrowLeft size={16} /> Previous</button>
         {views.map((view, index) => <button key={view} className={slide === index ? 'active' : ''} data-testid={`button-view-${index}`} onClick={() => selectSlide(index)}>{view}</button>)}
         <button aria-label={paused ? 'Resume rotation' : 'Pause rotation'} data-testid="button-toggle-rotation" onClick={() => setPaused((value) => !value)}>{paused ? <Play size={16} /> : <Pause size={16} />}{paused ? 'Play' : 'Pause'}</button>
-        <div className="slide-progress" aria-label={`View ${slide + 1} of 4`}><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
+        <div className="slide-progress" aria-label={`View ${slide + 1} of ${views.length}`}><span style={{ transform: `scaleX(${progress / 100})` }} /></div>
         <button aria-label="Next view" data-testid="button-next-view" onClick={() => move(1)}>Next <ArrowRight size={16} /></button>
         <Link className="btn small" href={authLoaded && isSignedIn ? '/coach' : '/sign-in'} data-testid="link-coach-desk">Coach desk</Link>
       </nav>
