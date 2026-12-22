@@ -3,13 +3,27 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Union Jiu Jitsu Kiosk API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: kiosk
+    description: Public kiosk feed and coach dashboard summaries
+  - name: classes
+    description: Weekly class schedule management
+  - name: events
+    description: Important upcoming dates and monthly calendar events
+  - name: photos
+    description: Community photo carousel management
+  - name: settings
+    description: Kiosk display settings, marquee announcement, and publish controls
+  - name: social
+    description: Facebook and Instagram import review queue
+  - name: Storage
+    description: Object storage upload and serving endpoints
 paths:
   /healthz:
     get:
@@ -24,13 +38,1146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /kiosk/public:
+    get:
+      operationId: getPublicKioskFeed
+      tags: [kiosk]
+      summary: Public kiosk display feed
+      description: Returns all active classes, upcoming events, approved photos, and display settings for the public wall kiosk.
+      responses:
+        "200":
+          description: Public kiosk payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicKioskFeed"
+
+  /kiosk/summary:
+    get:
+      operationId: getCoachSummary
+      tags: [kiosk]
+      summary: Coach workspace dashboard summary
+      description: Returns counts of classes, upcoming events, active photos, pending social review items, and publish status.
+      responses:
+        "200":
+          description: Summary metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachSummary"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /classes:
+    get:
+      operationId: listGymClasses
+      tags: [classes]
+      summary: List weekly classes
+      responses:
+        "200":
+          description: Weekly classes ordered by day and start time
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GymClass"
+    post:
+      operationId: createGymClass
+      tags: [classes]
+      summary: Create a weekly class
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymClassInput"
+      responses:
+        "201":
+          description: Class created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymClass"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /classes/{id}:
+    patch:
+      operationId: updateGymClass
+      tags: [classes]
+      summary: Update a weekly class
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymClassUpdate"
+      responses:
+        "200":
+          description: Updated class
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymClass"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteGymClass
+      tags: [classes]
+      summary: Delete a weekly class
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Class not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /events:
+    get:
+      operationId: listGymEvents
+      tags: [events]
+      summary: List important dates and calendar events
+      responses:
+        "200":
+          description: Events ordered by sort order and date
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GymEvent"
+    post:
+      operationId: createGymEvent
+      tags: [events]
+      summary: Create an upcoming event or important date
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymEventInput"
+      responses:
+        "201":
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymEvent"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /events/{id}:
+    patch:
+      operationId: updateGymEvent
+      tags: [events]
+      summary: Update an upcoming event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymEventUpdate"
+      responses:
+        "200":
+          description: Updated event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymEvent"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteGymEvent
+      tags: [events]
+      summary: Delete an event
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Event not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /photos:
+    get:
+      operationId: listKioskPhotos
+      tags: [photos]
+      summary: List carousel photos
+      responses:
+        "200":
+          description: Carousel photos ordered by sort order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/KioskPhoto"
+    post:
+      operationId: createKioskPhoto
+      tags: [photos]
+      summary: Add a photo to the carousel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskPhotoInput"
+      responses:
+        "201":
+          description: Photo created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskPhoto"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /photos/{id}:
+    patch:
+      operationId: updateKioskPhoto
+      tags: [photos]
+      summary: Update a carousel photo
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskPhotoUpdate"
+      responses:
+        "200":
+          description: Updated photo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskPhoto"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Photo not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteKioskPhoto
+      tags: [photos]
+      summary: Delete a carousel photo
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Photo not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /settings:
+    get:
+      operationId: getKioskSettings
+      tags: [settings]
+      summary: Get kiosk settings and announcement copy
+      responses:
+        "200":
+          description: Kiosk display settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskSettings"
+    patch:
+      operationId: updateKioskSettings
+      tags: [settings]
+      summary: Update kiosk settings and marquee announcement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskSettingsUpdate"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskSettings"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /settings/publish:
+    post:
+      operationId: publishKioskBoard
+      tags: [settings]
+      summary: Publish pending coach edits to the live kiosk
+      responses:
+        "200":
+          description: Published kiosk settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskSettings"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /social-imports:
+    get:
+      operationId: listSocialImports
+      tags: [social]
+      summary: List Facebook and Instagram posts in the coach review queue
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, approved, rejected]
+        - name: platform
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [facebook, instagram]
+      responses:
+        "200":
+          description: Social import queue items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SocialImportItem"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      operationId: createSocialImport
+      tags: [social]
+      summary: Queue a Facebook or Instagram post for coach review
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialImportInput"
+      responses:
+        "201":
+          description: Social post queued for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialImportItem"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /social-imports/{id}/review:
+    post:
+      operationId: reviewSocialImport
+      tags: [social]
+      summary: Approve or reject a queued social post
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SocialImportReviewInput"
+      responses:
+        "200":
+          description: Reviewed social import item
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SocialImportItem"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /social-imports/{id}:
+    delete:
+      operationId: deleteSocialImport
+      tags: [social]
+      summary: Remove a social import item from the queue
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "404":
+          description: Item not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/uploads/request-url:
+    post:
+      tags: [Storage]
+      operationId: requestUploadUrl
+      summary: Request a presigned URL for file upload
+      description: Returns a presigned GCS URL for direct upload. The client sends JSON metadata here, then uploads the file directly to the returned URL.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadUrlRequest"
+      responses:
+        "200":
+          description: Presigned upload URL generated.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadUrlResponse"
+        "400":
+          description: Missing or invalid required fields.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "500":
+          description: Failed to generate upload URL.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/public-objects/{filePath}:
+    get:
+      tags: [Storage]
+      operationId: getPublicObject
+      summary: Serve a public asset from PUBLIC_OBJECT_SEARCH_PATHS
+      parameters:
+        - name: filePath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: File not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
+  /storage/objects/{objectPath}:
+    get:
+      tags: [Storage]
+      operationId: getStorageObject
+      summary: Serve an object entity from PRIVATE_OBJECT_DIR
+      parameters:
+        - name: objectPath
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Object content streamed with correct Content-Type.
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Object not found.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    ErrorEnvelope:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
+    GymClass:
+      type: object
+      required: [id, dayOfWeek, startTime, endTime, name, level, program, isActive, sortOrder]
+      properties:
+        id:
+          type: integer
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 0 = Sunday, 1 = Monday, ..., 6 = Saturday
+        startTime:
+          type: string
+          description: Display time such as 6:00 AM
+        endTime:
+          type: string
+          description: Display end time such as 7:00 AM
+        name:
+          type: string
+        level:
+          type: string
+        program:
+          type: string
+          enum: [gi, nogi, kids, open-mat, fundamentals, competition]
+        instructor:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    GymClassInput:
+      type: object
+      required: [dayOfWeek, startTime, endTime, name, level, program]
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          minLength: 1
+        endTime:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        level:
+          type: string
+          minLength: 1
+        program:
+          type: string
+          enum: [gi, nogi, kids, open-mat, fundamentals, competition]
+        instructor:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    GymClassUpdate:
+      type: object
+      properties:
+        dayOfWeek:
+          type: integer
+          minimum: 0
+          maximum: 6
+        startTime:
+          type: string
+          minLength: 1
+        endTime:
+          type: string
+          minLength: 1
+        name:
+          type: string
+          minLength: 1
+        level:
+          type: string
+          minLength: 1
+        program:
+          type: string
+          enum: [gi, nogi, kids, open-mat, fundamentals, competition]
+        instructor:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    GymEvent:
+      type: object
+      required: [id, title, eventDate, timeLabel, category, isFeatured, isPublished, sortOrder]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        eventDate:
+          type: string
+          description: Calendar date in YYYY-MM-DD format
+        timeLabel:
+          type: string
+        subtitle:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [open-mat, seminar, tournament, community, belt-promotion, holiday]
+        isFeatured:
+          type: boolean
+        isPublished:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    GymEventInput:
+      type: object
+      required: [title, eventDate, timeLabel, category]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        eventDate:
+          type: string
+          minLength: 10
+        timeLabel:
+          type: string
+          minLength: 1
+        subtitle:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [open-mat, seminar, tournament, community, belt-promotion, holiday]
+        isFeatured:
+          type: boolean
+        isPublished:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    GymEventUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        eventDate:
+          type: string
+          minLength: 10
+        timeLabel:
+          type: string
+          minLength: 1
+        subtitle:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        category:
+          type: string
+          enum: [open-mat, seminar, tournament, community, belt-promotion, holiday]
+        isFeatured:
+          type: boolean
+        isPublished:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    KioskPhoto:
+      type: object
+      required: [id, title, imageUrl, source, isActive, sortOrder, createdAt]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        caption:
+          type: ["string", "null"]
+        imageUrl:
+          type: string
+        objectPath:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [upload, facebook, instagram, gym-archive]
+        sourceUrl:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    KioskPhotoInput:
+      type: object
+      required: [title, imageUrl, source]
+      properties:
+        title:
+          type: string
+          minLength: 1
+        caption:
+          type: ["string", "null"]
+        imageUrl:
+          type: string
+          minLength: 1
+        objectPath:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [upload, facebook, instagram, gym-archive]
+        sourceUrl:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    KioskPhotoUpdate:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+        caption:
+          type: ["string", "null"]
+        imageUrl:
+          type: string
+          minLength: 1
+        objectPath:
+          type: ["string", "null"]
+        source:
+          type: string
+          enum: [upload, facebook, instagram, gym-archive]
+        sourceUrl:
+          type: ["string", "null"]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    KioskSettings:
+      type: object
+      required:
+        - id
+        - gymName
+        - tagline
+        - announcementTitle
+        - announcementBody
+        - footerNotice
+        - slideIntervalSeconds
+        - autoRotate
+        - timeZone
+        - hasUnpublishedChanges
+        - updatedAt
+      properties:
+        id:
+          type: integer
+        gymName:
+          type: string
+        tagline:
+          type: string
+        announcementTitle:
+          type: string
+        announcementBody:
+          type: string
+        footerNotice:
+          type: string
+        slideIntervalSeconds:
+          type: integer
+          minimum: 5
+          maximum: 120
+        autoRotate:
+          type: boolean
+        timeZone:
+          type: string
+        hasUnpublishedChanges:
+          type: boolean
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    KioskSettingsUpdate:
+      type: object
+      properties:
+        gymName:
+          type: string
+          minLength: 1
+        tagline:
+          type: string
+          minLength: 1
+        announcementTitle:
+          type: string
+        announcementBody:
+          type: string
+        footerNotice:
+          type: string
+        slideIntervalSeconds:
+          type: integer
+          minimum: 5
+          maximum: 120
+        autoRotate:
+          type: boolean
+
+    SocialImportItem:
+      type: object
+      required: [id, platform, title, caption, status, targetType, createdAt]
+      properties:
+        id:
+          type: integer
+        platform:
+          type: string
+          enum: [facebook, instagram]
+        authorHandle:
+          type: ["string", "null"]
+        title:
+          type: string
+        caption:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        objectPath:
+          type: ["string", "null"]
+        postUrl:
+          type: ["string", "null"]
+        suggestedEventDate:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        targetType:
+          type: string
+          enum: [photo, event, announcement]
+        reviewNotes:
+          type: ["string", "null"]
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+
+    SocialImportInput:
+      type: object
+      required: [platform, title, caption]
+      properties:
+        platform:
+          type: string
+          enum: [facebook, instagram]
+        authorHandle:
+          type: ["string", "null"]
+        title:
+          type: string
+          minLength: 1
+        caption:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        objectPath:
+          type: ["string", "null"]
+        postUrl:
+          type: ["string", "null"]
+        suggestedEventDate:
+          type: ["string", "null"]
+        targetType:
+          type: string
+          enum: [photo, event, announcement]
+
+    SocialImportReviewInput:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [approve, reject]
+        targetType:
+          type: string
+          enum: [photo, event, announcement]
+        reviewNotes:
+          type: ["string", "null"]
+
+    PublicKioskFeed:
+      type: object
+      required: [settings, classes, events, photos, serverTime]
+      properties:
+        settings:
+          $ref: "#/components/schemas/KioskSettings"
+        classes:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymClass"
+        events:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymEvent"
+        photos:
+          type: array
+          items:
+            $ref: "#/components/schemas/KioskPhoto"
+        serverTime:
+          type: string
+          format: date-time
+
+    CoachSummary:
+      type: object
+      required:
+        - activeClassesCount
+        - upcomingEventsCount
+        - activePhotosCount
+        - pendingSocialCount
+        - approvedSocialCount
+        - facebookConnected
+        - instagramConnected
+        - hasUnpublishedChanges
+      properties:
+        activeClassesCount:
+          type: integer
+        upcomingEventsCount:
+          type: integer
+        activePhotosCount:
+          type: integer
+        pendingSocialCount:
+          type: integer
+        approvedSocialCount:
+          type: integer
+        facebookConnected:
+          type: boolean
+        instagramConnected:
+          type: boolean
+        hasUnpublishedChanges:
+          type: boolean
+        publishedAt:
+          type: ["string", "null"]
+          format: date-time
+
+    UploadUrlRequest:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        size:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          minLength: 1
+
+    UploadUrlResponse:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL:
+          type: string
+          format: uri
+        objectPath:
+          type: string
+        metadata:
+          $ref: "#/components/schemas/UploadUrlRequest"
